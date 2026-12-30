@@ -1,8 +1,16 @@
 # Intel Pages - B2B Marketing Resources
 
 **URL:** https://intel.42agency.com
-**Hosting:** Vercel (project: `intel-pages`)
-**Deploy:** `cd /Users/42agency/intel-pages && vercel --prod`
+**Hosting:** Vercel (project: **`intel-pages-astro`**)
+**Deploy:** `cd /Users/42agency/intel-pages/astro-migration && vercel --prod`
+
+> ⚠️ **The live site is the `astro-migration/` tree, not this root directory.**
+> Confirmed 2026-12-30: the served `/mkt1/` byte-for-byte matches
+> `astro-migration/dist/mkt1/index.html` (36,596 bytes) and not the root copy
+> (32,302), and `/find-your-market/` exists only in the Astro tree. The root
+> `*/index.html` files are pre-migration leftovers — editing them changes
+> nothing. This file previously said to deploy from the root, which is how a
+> fix can look applied while the live page keeps the bug.
 
 ---
 
@@ -632,8 +640,30 @@ Toast HTML (add to results section):
 
 - [ ] Form has `id="downloadForm"` and `class="email-form"`
 - [ ] Include `/js/email-validation.js` before `</body>`
-- [ ] Submit to HubSpot Collected Forms API
+- [ ] **POST to `/api/lead`** — never to `api.hsforms.com` (see below)
 - [ ] Test email validation blocks disposable emails
+
+### ⚠️ Never submit to the HubSpot Forms API from these pages
+
+Portal 44888286 answers **`403 Portal isn't allowed to post submissions`** for
+every live form GUID, so the Forms API is closed to us — a correct GUID will
+not save you. Until 2026-12-30 every gated page posted to
+`.../submit/44888286/collected-forms`, a GUID that does not exist
+(`404 Form with guid 'collected-forms' can't be found`). The calls were
+fire-and-forget and `fetch` does not reject on 404, so **~45 pages dropped
+every lead in silence**. Two pages were worse: `snowflake-ci` shipped with the
+literal placeholder `'your-form-guid-here'` and `zenabm` with
+`a1b2c3d4-fake-form-id`.
+
+Use `/api/lead` instead. It writes via the CRM contacts API server-side (the
+token must never reach the browser) and accepts the old Forms-style body
+unchanged, so existing pages needed only a URL change.
+
+**Adding a property to any HubSpot call?** Check it exists first:
+`GET /crm/v3/properties/contacts`. HubSpot rejects the entire payload with
+`400 PROPERTY_DOESNT_EXIST` if one name is unknown, which drops the lead
+outright. `lead_source_detail` and `playbook_downloaded` do **not** exist on
+this portal.
 
 ### For Interactive Tools (Assessments/Calculators)
 
